@@ -254,33 +254,41 @@ export function Column({
         ) : null}
       </form>
 
-      <ul className="flex flex-col gap-1.5">
-        {tasks.map((task) => (
-          <TaskCard
-            key={task.id}
-            task={task}
-            priorities={priorities}
-            justMerged={flashMergedId === task.id}
-            justArrived={justArrivedIds?.has(task.id) ?? false}
-            onToggle={() => onUpdate(task.id, { completed: !task.completed })}
-            onEdit={(title) => onUpdate(task.id, { title })}
-            onDelete={() => onDelete(task.id)}
-            onToggleBook={onToggleBook ? () => onToggleBook(task) : undefined}
-            onSetPriority={(priorityId) => onUpdate(task.id, { priorityId })}
-          />
-        ))}
-        {tasks.length === 0 ? (
-          <li
-            className={`rounded-md border border-dashed py-8 text-center text-xs italic transition-colors ${
-              isOver
-                ? "border-blue-400 text-blue-600 dark:border-blue-500 dark:text-blue-300"
-                : "border-neutral-200 text-neutral-400 dark:border-neutral-800"
-            }`}
-          >
-            {isOver ? "drop to move here" : "nothing here yet"}
-          </li>
-        ) : null}
-      </ul>
+      {/* SortableContext registers each card's id with dnd-kit so
+          intra-column reorder actually fires. Without this wrapper the
+          column still accepts cross-column drops (via useDroppable on
+          the <section>), but dropping a card above/below another card
+          in the SAME column silently no-ops. Regression-tested in
+          tests/sortable-context-coverage.test.ts. */}
+      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+        <ul className="flex flex-col gap-1.5">
+          {tasks.map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              priorities={priorities}
+              justMerged={flashMergedId === task.id}
+              justArrived={justArrivedIds?.has(task.id) ?? false}
+              onToggle={() => onUpdate(task.id, { completed: !task.completed })}
+              onEdit={(title) => onUpdate(task.id, { title })}
+              onDelete={() => onDelete(task.id)}
+              onToggleBook={onToggleBook ? () => onToggleBook(task) : undefined}
+              onSetPriority={(priorityId) => onUpdate(task.id, { priorityId })}
+            />
+          ))}
+          {tasks.length === 0 ? (
+            <li
+              className={`rounded-md border border-dashed py-8 text-center text-xs italic transition-colors ${
+                isOver
+                  ? "border-blue-400 text-blue-600 dark:border-blue-500 dark:text-blue-300"
+                  : "border-neutral-200 text-neutral-400 dark:border-neutral-800"
+              }`}
+            >
+              {isOver ? "drop to move here" : "nothing here yet"}
+            </li>
+          ) : null}
+        </ul>
+      </SortableContext>
 
       {subsection ? (
         <Subsection
