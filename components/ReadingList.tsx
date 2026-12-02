@@ -1,8 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useDroppable } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Priority, Task } from "@/lib/types";
 import { TaskCard } from "./TaskCard";
+
+// Must match Board's BOOKS_ID so the shared DndContext routes drops here
+// through the existing {bucket:"later", sub:"book"} section logic.
+const READING_DROPPABLE_ID = "later-books";
 
 interface Props {
   tasks: Task[];
@@ -37,14 +43,20 @@ export function ReadingList({
 }: Props) {
   const [draft, setDraft] = useState("");
 
+  // Sort by user-controlled `position` (completed sinks to the bottom) so
+  // drag-reorder persists correctly via the same per-bucket position field
+  // the board columns use. Books currently all live in the "later" bucket,
+  // so position comparison across the list is meaningful.
   const books = useMemo(() => {
     return tasks
       .filter((t) => t.category === "book")
       .sort((a, b) => {
         if (a.completed !== b.completed) return a.completed ? 1 : -1;
-        return a.title.localeCompare(b.title);
+        return a.position - b.position;
       });
   }, [tasks]);
+
+  const { setNodeRef, isOver } = useDroppable({ id: READING_DROPPABLE_ID });
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,20 +98,27 @@ export function ReadingList({
           Nothing on the reading list yet. Click 📚 on any task to move it here.
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
-          {books.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              priorities={priorities}
-              onToggle={() => onUpdate(task.id, { completed: !task.completed })}
-              onEdit={(title) => onUpdate(task.id, { title })}
-              onDelete={() => onDelete(task.id)}
-              onToggleBook={() => onToggleBook(task)}
-              onSetPriority={(pid) => onUpdate(task.id, { priorityId: pid })}
-            />
-          ))}
-        </ul>
+        <SortableContext items={books.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+          <ul
+            ref={setNodeRef}
+            className={`flex flex-col gap-1.5 rounded-md p-0.5 transition-colors ${
+              isOver ? "bg-violet-50/70 ring-1 ring-violet-300 dark:bg-violet-950/40 dark:ring-violet-800" : ""
+            }`}
+          >
+            {books.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                priorities={priorities}
+                onToggle={() => onUpdate(task.id, { completed: !task.completed })}
+                onEdit={(title) => onUpdate(task.id, { title })}
+                onDelete={() => onDelete(task.id)}
+                onToggleBook={() => onToggleBook(task)}
+                onSetPriority={(pid) => onUpdate(task.id, { priorityId: pid })}
+              />
+            ))}
+          </ul>
+        </SortableContext>
       )}
     </section>
   );
